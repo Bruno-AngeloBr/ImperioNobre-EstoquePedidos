@@ -2,6 +2,7 @@
 using ImperioNobre.Models;
 using ImperioNobre.Models.ViewModels;
 using ImperioNobre.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Linq;
 
@@ -18,8 +19,28 @@ namespace ImperioNobre.Controllers
 
         public IActionResult Index()
         {
-            var produtos = _sheetsService.LerEstoqueGeral("Produtos");
-            return View(produtos);
+            string nomeVendedor = HttpContext.Session.GetString("NomeUsuario");
+
+            string tipoUsuario = HttpContext.Session.GetString("TipoUsuario");
+
+            List<Produto> produtos = new List<Produto>();
+
+            if (tipoUsuario == "Admin")
+            {
+                produtos = _sheetsService.LerEstoqueVendedor1("Produtos");
+            }
+            else
+            {
+                produtos = _sheetsService.LerEstoqueVendedor2("Produtos");
+            }
+
+            var dados = new PainelPrincipalVendedorViewModel
+            {
+                NomeVendedor = nomeVendedor,
+                EstoqueVendedor = produtos
+            };
+
+            return View(dados);
         }
         public IActionResult Pedidos()
         {
@@ -70,24 +91,72 @@ namespace ImperioNobre.Controllers
                     return BadRequest($"A aba '{nomeAba}' não existe. O salvamento não foi realizado.");
                 }
 
-                _sheetsService.AdicionarInformacoesRemessa(nomeAba, dados.TipoUsuario, dados.ClientId, dados.DataEntrega, dados.DataPagamento);
+                // Recupera o nome do vendedor pela Session
+                string nomeVendedor = HttpContext.Session.GetString("NomeUsuario");
 
-                foreach (var produto in dados.ItensPedido)
+                if (string.IsNullOrEmpty(nomeVendedor))
+                    return Unauthorized("Sessão do vendedor não encontrada.");
+
+                // Busca o cliente pelo ID
+                var clientes = _sheetsService.LerClientes("Clientes");
+
+                var cliente = clientes.FirstOrDefault(c => c.ClientID == dados.ClientId);
+
+                if (cliente == null)
+                    return BadRequest("Cliente não encontrado.");
+
+                // Identifica a primeira linha disponível
+                int linhaDestino = _sheetsService.ObterProximaLinhaRemessa(nomeAba);
+
+                // Busca os produtos do vendedor
+                List<Produto> produtos;
+
+                if (dados.TipoUsuario == "Admin")
                 {
-                    // Atualiza cada produto na planilha
-                    _sheetsService.AdicionarItensRemessa(nomeAba, produto.ProdutoId, produto.Quantidade, produto.Preco, produto.Desconto, produto.TotalItem);
+                    produtos = _sheetsService.LerEstoqueVendedor1("Produtos");
+                }
+                else
+                {
+                    produtos = _sheetsService.LerEstoqueVendedor2("Produtos");
                 }
 
-                return Ok("Remessa salva com sucesso."); // retorna sucesso (status 200)
+                foreach (var item in dados.ItensPedido)
+                {
+                    // Localiza o produto pelo ID
+                    var produto = produtos.FirstOrDefault(p => p.ProdutosID == item.ProdutoId);
+
+                    if (produto == null)
+                        return BadRequest($"Produto com ID {item.ProdutoId} não encontrado.");
+
+                    // Grava a linha completa na planilha
+                    _sheetsService.AdicionarItensRemessa(
+                        nomeAba,
+                        linhaDestino,
+                        nomeVendedor,
+                        cliente.ClientID,
+                        cliente.Nome,
+                        dados.DataEntrega,
+                        dados.DataPagamento,
+                        produto,
+                        item.Quantidade,
+                        item.Preco,
+                        item.Desconto,
+                        item.TotalItem
+                    );
+
+                    // Avança para a próxima linha
+                    linhaDestino++;
+                }
+
+                return Ok("Remessa salva com sucesso.");
             }
             catch (Exception ex)
-            {   
-                // logar erro se quiser
+            {
                 Console.WriteLine("Erro ao salvar alterações: " + ex.Message);
                 Console.WriteLine("Detalhes: " + ex.StackTrace);
-                return StatusCode(500, "Erro ao salvar alterações");
+
+                return StatusCode(500, "Erro ao salvar alterações.");
             }
         }
-        
     }
 }

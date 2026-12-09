@@ -1,11 +1,12 @@
-﻿@model IEnumerable<Produto>
+﻿@using ImperioNobre.Models.ViewModels
+@model PainelPrincipalVendedorViewModel
 
 @{
     Layout = "_LayoutVendedor";
 }
 
 @{
-    ViewData["Title"] = "Bem vindo ao Painel de Vendedor";
+    ViewData["Title"] = $"Bem vindo ao Painel de Vendedor, {Model.NomeVendedor}!";
 }
 
 <h1>@ViewData["Title"]</h1>
@@ -13,7 +14,7 @@
 <div class="container mt-4">
     <h2>Produtos Disponíveis</h2>
     <br />
-    <h5>Estoque:</h5>
+    <h5>Estoque vendedor: @Model.NomeVendedor</h5>
     <table class="table table-bordered">
         <thead>
             <tr>
@@ -26,7 +27,7 @@
             </tr>
         </thead>
         <tbody>
-            @foreach (var item in Model)
+            @foreach (var item in Model.EstoqueVendedor)
             {
                 @if (item.QtdDisponivel != 0)
                 {

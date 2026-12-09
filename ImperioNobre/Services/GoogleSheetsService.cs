@@ -308,121 +308,119 @@ namespace ImperioNobre.Services
             }
         }
 
-        public void AdicionarInformacoesRemessa(string aba, string tipoUsuario, int clienteId, DateTime dataEntrega, DateTime dataPagamento)
+        public int ObterProximaLinhaRemessa(string aba)
         {
-            // Definindo o vendedor: !
-            // Define o intervalo de colunas que você quer ler
-            var range = $"Usuarios!A:C";
+            var requestLeitura = _service.Spreadsheets.Values.Get(_spreadsheetId, $"{aba}!A:A");
 
-            var requestUsuario = _service.Spreadsheets.Values.Get(_spreadsheetId, range);
+            var response = requestLeitura.Execute();
 
-            var response = requestUsuario.Execute();
             var linhas = response.Values;
 
-            string vendedor = null;
-
-            if (linhas != null)
-            {
-                for (int i = 1; i < linhas.Count; i++)
-                {
-                    var coluna = linhas[i];
-
-                    // Garante que a linha possui as colunas A e C
-                    if (coluna.Count < 3)
-                        continue;
-
-                    string nomeUsuario = coluna[0].ToString();
-                    string tipoCadastrado = coluna[2].ToString();
-
-                    if (tipoCadastrado.Equals(tipoUsuario, StringComparison.OrdinalIgnoreCase))
-                    {
-                        vendedor = nomeUsuario;
-                        break;
-                    }
-                }
-            }
-
-            if (vendedor == null)
-            {
-                throw new InvalidOperationException(
-                    $"Nenhum usuário encontrado para o tipo '{tipoUsuario}'."
-                );
-            }
-
-            // Alterando a planilha: !
-            // Descobre a próxima linha disponível usando a coluna A
-            var requestLeitura = _service.Spreadsheets.Values.Get(
-                _spreadsheetId,
-                $"{aba}!A:A"
-            );
-
-            response = requestLeitura.Execute();
-            linhas = response.Values;
-
-            // Considera que a primeira linha contém o cabeçalho
+            // Considera a primeira linha como cabeçalho
             int linhaDestino = (linhas?.Count ?? 0) + 1;
 
-            // Prepara as atualizações das quatro colunas
-            var atualizacoes = new List<ValueRange>
+            return linhaDestino;
+        }
+
+        public void AdicionarItensRemessa(string aba, int linhaDestino, string nomeVendedor, int clienteId,
+            string nomeCliente, DateTime dataEntrega, DateTime dataPagamento, Produto produto, int quantidade,
+            double preco, double desconto, double totalItem)
+        {
+            var valores = new ValueRange
             {
-                new ValueRange
+                Values = new List<IList<object>>
                 {
-                    Range = $"{aba}!A{linhaDestino}",
-                    Values = new List<IList<object>>
+                    new List<object>
                     {
-                        new List<object> { vendedor }
-                    }
-                },
-                new ValueRange
-                {
-                    Range = $"{aba}!B{linhaDestino}",
-                    Values = new List<IList<object>>
-                    {
-                        new List<object> { clienteId }
-                    }
-                },
-                new ValueRange
-                {
-                    Range = $"{aba}!H{linhaDestino}",
-                    Values = new List<IList<object>>
-                    {
-                        new List<object>
-                        {
-                            dataEntrega.ToString("dd/MM/yyyy")
-                        }
-                    }
-                },
-                new ValueRange
-                {
-                    Range = $"{aba}!M{linhaDestino}",
-                    Values = new List<IList<object>>
-                    {
-                        new List<object>
-                        {
-                            dataPagamento.ToString("dd/MM/yyyy")
-                        }
+                        nomeVendedor,                       // A - Vendedor
+                        clienteId,                          // B - ClienteID
+                        nomeCliente,                        // C - Cliente
+                        quantidade,                         // D - Quantidade
+                        produto.Nome,                       // E - Produto
+                        produto.Tamanho,                    // F - Tamanho
+                        produto.Sabor,                     // G - Sabor
+                        dataEntrega.ToString("dd/MM/yyyy"), // H - Data de entrega
+                        preco,                              // I - Valor unitário
+                        desconto,                           // J - Desconto
+                        totalItem,                          // K - Total
+                        "",                                 // L - Pagamento
+                        dataPagamento.ToString("dd/MM/yyyy"),// M - Data de pagamento
+                        "",                                 // N - Entrega
+                        ""                                  // O - Observações
                     }
                 }
             };
 
-            //Executando requisição
-            var requisicao = _service.Spreadsheets.Values.BatchUpdate(
-                new BatchUpdateValuesRequest
-                {
-                    ValueInputOption = "USER_ENTERED",
-                    Data = atualizacoes
-                },
-                _spreadsheetId
+            var requisicao = _service.Spreadsheets.Values.Update(
+                valores,
+                _spreadsheetId,
+                $"{aba}!A{linhaDestino}:O{linhaDestino}"
             );
 
+            requisicao.ValueInputOption = SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
 
             requisicao.Execute();
         }
 
-        public void AdicionarItensRemessa(string aba, int produtoId, int quantidade, double preco, double desconto, double totalItem)
+        public void BaixarEstoque(string aba, string intervalo, int produtoId, int quantidadeVendida)
         {
+            var range = $"{aba}!{intervalo}";
 
+            var request = _service.Spreadsheets.Values.Get(_spreadsheetId, range);
+
+            var response = request.Execute();
+            var linhas = response.Values;
+
+            if (linhas == null)
+                throw new Exception("Não foi possível localizar o estoque.");
+
+            for (int i = 2; i < linhas.Count; i++)
+            {
+                var coluna = linhas[i];
+
+                if (coluna.Count < 6)
+                    continue;
+
+                int id = int.Parse(coluna[0].ToString());
+
+                if (id == produtoId)
+                {
+                    int estoqueAtual = int.Parse(coluna[5].ToString());
+
+                    int novoEstoque = estoqueAtual - quantidadeVendida;
+
+                    if (novoEstoque < 0)
+                        throw new Exception("Estoque insuficiente.");
+
+                    // Calcula a linha real da planilha
+                    int linhaPlanilha = i + 1;
+
+                    var valores = new ValueRange
+                    {
+                        Values = new List<IList<object>>
+                {
+                    new List<object> { novoEstoque }
+                }
+                    };
+
+                    var atualizacao = _service.Spreadsheets.Values.Update(
+                        valores,
+                        _spreadsheetId,
+                        $"{aba}!{intervalo.Split(':')[1][0]}{linhaPlanilha}"
+                    );
+
+                    atualizacao.ValueInputOption =
+                        SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
+
+                    atualizacao.Execute();
+
+                    return;
+                }
+            }
+
+            throw new Exception($"Produto ID {produtoId} não encontrado no estoque.");
         }
+
         public bool ExisteAba(string nomeAba)
         {
             var planilha = _service.Spreadsheets
