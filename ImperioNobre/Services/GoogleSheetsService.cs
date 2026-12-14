@@ -417,19 +417,95 @@ namespace ImperioNobre.Services
                     return;
                 }
             }
-
             throw new Exception($"Produto ID {produtoId} não encontrado no estoque.");
         }
 
         public bool ExisteAba(string nomeAba)
         {
-            var planilha = _service.Spreadsheets
-                .Get(_spreadsheetId)
-                .Execute();
+            var planilha = _service.Spreadsheets.Get(_spreadsheetId).Execute();
 
-            return planilha.Sheets.Any(
-                aba => aba.Properties.Title == nomeAba
-            );
+            return planilha.Sheets.Any(aba => aba.Properties.Title == nomeAba);
+        }
+
+        public List<string> ListarAbas()
+        {
+            // Solicitando dados da planilha
+            var request = _service.Spreadsheets.Get(_spreadsheetId);
+
+            var response = request.Execute();
+
+            var abas = response.Sheets.Select(s => s.Properties.Title).ToList();
+
+            return abas;
+        }
+
+        public List<string> ListarRemessas(List<string> listaAbas)
+        {
+            List<string> listaRemessas = new List<string>();
+
+            foreach (var aba in listaAbas)
+            {
+                // StartWith verifica inicio da String
+                if (aba.StartsWith("RM"))
+                {
+                    listaRemessas.Add(aba);
+                }
+            }
+
+            return listaRemessas;
+        }
+
+        public List<ItemPedido> ListarItensDaRemessa(string numeroRemessa)
+        {
+            // numeroRemessa corresponde ao nome da Aba
+
+            var range = $"{numeroRemessa}!A:P";
+
+            var request = _service.Spreadsheets.Values.Get(_spreadsheetId, range);
+
+            var response = request.Execute();
+
+            var linhas = response.Values;
+
+            var itensRemessa = new List<ItemPedido>();
+
+            if (linhas == null || linhas.Count <= 1)
+                return itensRemessa;
+
+            // Começa no 1 para ignorar cabeçalho
+            for ( int i = 1; i < linhas.Count; i++ )
+            {
+                // linhas -> Representa as linhas da tabela
+                // i Número da linha na horizontal
+                // j Número da coluna na vertical
+
+                itensRemessa.Add(new ItemPedido
+                {
+                    Vendedor = linhas[i][0].ToString(),
+                    ClientId = int.Parse(linhas[i][1].ToString()),
+                    NomeCliente = linhas[i][2].ToString(),
+                    Quantidade = int.Parse(linhas[i][3].ToString()),
+                    NomeProduto = linhas[i][4].ToString(),
+                    Tamanho = int.Parse(linhas[i][5].ToString()),
+                    Sabor = linhas[i][6].ToString(),
+                    DataEntrega = Convert.ToDateTime(linhas[i][7].ToString()),
+                    Preco = double.Parse(linhas[i][8].ToString()),
+
+                    // Ternário para o caso de não haver desconto
+                    Desconto = linhas[i].Count > 9 && !string.IsNullOrEmpty(linhas[i][9].ToString()) ? Double.Parse(linhas[i][9].ToString()) : 0,
+                    
+                    TotalItem = double.Parse(linhas[i][10].ToString()),
+
+                    // Usando ternários para o caso de células vazias
+                    DescricaoPagamento = linhas[i].Count > 11 && !string.IsNullOrEmpty(linhas[i][11].ToString()) ? linhas[i][11].ToString() : "",
+                    DataPagamento = Convert.ToDateTime(linhas[i][12].ToString()),
+                    DescricaoEntrega = linhas[i].Count > 13 && !string.IsNullOrEmpty(linhas[i][13].ToString()) ? linhas[i][13].ToString() : "",
+                    Observacao = linhas[i].Count > 14 && !string.IsNullOrEmpty(linhas[i][14].ToString()) ? linhas[i][14].ToString() : "",
+                    DescricaoOrigemDaVenda = linhas[i].Count > 15 && !string.IsNullOrEmpty(linhas[i][15].ToString()) ? linhas[i][15].ToString() : ""
+                });
+            }
+
+            return itensRemessa;
         }
     }
 }

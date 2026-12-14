@@ -448,7 +448,6 @@
         
 
         try {
-            //Teste
             console.log("Objeto enviado:", JSON.stringify(dados));
 
             const resposta = await fetch('/VendedorPainel/SalvarItensPedido', {
@@ -466,6 +465,8 @@
             }
 
             alert("Remessa salva com sucesso!");
+
+            window.location.href = '/VendedorPainel/Pedidos';
         }
         catch (erro) {
             console.error("Erro ao enviar a remessa:", erro);

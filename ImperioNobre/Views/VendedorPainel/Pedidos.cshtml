@@ -1,4 +1,6 @@
-﻿@{
+﻿@model List<string>
+
+@{
     Layout = "_LayoutVendedor";
 }
 
@@ -6,5 +8,60 @@
     ViewData["Title"] = "Pedidos";
 }
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/pedidos.css" />
+}
+
 <h1>Pedidos</h1>
 
+<div>
+    <label>Remessa:</label>
+    <select>
+        @foreach (var aba in Model)
+        {
+            <option>@aba</option>
+        }
+    </select>
+</div>
+
+<table class="tabela-pedidos">
+    <thead>
+        <tr>
+            <th>Remessa</th>
+            <th>Cliente</th>
+            <th>Quantidade</th>
+            <th>Produto</th>
+            <th>Valor unit.</th>
+            <th>Desconto</th>
+            <th>Total</th>
+            <th>Data de Entrega</th>
+            <th>Data de Pagamento</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        <tr>
+            <td>RM1</td>
+            <td>João</td>
+            <td>14/12/2026</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+        </tr>
+
+        <tr>
+            <td>RM002</td>
+            <td>Maria</td>
+            <td>13/12/2026</td>
+            <td>R$ 200,00</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+            <td>R$ 150,00</td>
+        </tr>
+    </tbody>
+</table>

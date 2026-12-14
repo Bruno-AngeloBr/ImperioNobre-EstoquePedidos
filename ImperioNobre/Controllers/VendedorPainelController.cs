@@ -42,10 +42,16 @@ namespace ImperioNobre.Controllers
 
             return View(dados);
         }
+
         public IActionResult Pedidos()
         {
-            return View();
+            var listaAbas = _sheetsService.ListarAbas();
+
+            var listaRemessas = _sheetsService.ListarRemessas(listaAbas);
+
+            return View(listaRemessas);
         }
+
         public IActionResult AddPedido()
         {
             var tipoUsuario = HttpContext.Session.GetString("TipoUsuario");
@@ -111,13 +117,48 @@ namespace ImperioNobre.Controllers
                 // Busca os produtos do vendedor
                 List<Produto> produtos;
 
-                if (dados.TipoUsuario == "Admin")
+                string tipoUsuario = HttpContext.Session.GetString("TipoUsuario");
+
+                if (string.IsNullOrEmpty(tipoUsuario))
+                    return Unauthorized("Sessão do usuário não encontrada.");
+
+                if (tipoUsuario == "Admin")
                 {
                     produtos = _sheetsService.LerEstoqueVendedor1("Produtos");
                 }
                 else
                 {
                     produtos = _sheetsService.LerEstoqueVendedor2("Produtos");
+                }
+
+                // Agrupa produtos repetidos e soma as quantidades
+                var quantidadesPorProduto = dados.ItensPedido
+                    .GroupBy(item => item.ProdutoId)
+                    .ToDictionary(
+                        grupo => grupo.Key,
+                        grupo => grupo.Sum(item => item.Quantidade)
+                    );
+
+                string intervaloEstoque = tipoUsuario == "Admin" ? "H:M" : "O:T";
+
+                // Valida o estoque de todos os produtos
+                foreach (var quantidade in quantidadesPorProduto)
+                {
+                    var produto = produtos.FirstOrDefault(
+                        p => p.ProdutosID == quantidade.Key
+                    );
+
+                    if (produto == null)
+                        return BadRequest($"Produto ID {quantidade.Key} não encontrado.");
+
+                    if (quantidade.Value <= 0)
+                        return BadRequest("A quantidade vendida deve ser maior que zero.");
+
+                    if (quantidade.Value > produto.QtdDisponivel)
+                        return BadRequest(
+                            $"Estoque insuficiente para {produto.Nome}. " +
+                            $"Disponível: {produto.QtdDisponivel}."
+                        );
                 }
 
                 foreach (var item in dados.ItensPedido)
@@ -148,6 +189,17 @@ namespace ImperioNobre.Controllers
                     linhaDestino++;
                 }
 
+                // Desconta o estoque depois de gravar os itens
+                foreach (var quantidade in quantidadesPorProduto)
+                {
+                    _sheetsService.BaixarEstoque(
+                        "Produtos",
+                        intervaloEstoque,
+                        quantidade.Key,
+                        quantidade.Value
+                    );
+                }
+
                 return Ok("Remessa salva com sucesso.");
             }
             catch (Exception ex)
@@ -158,5 +210,7 @@ namespace ImperioNobre.Controllers
                 return StatusCode(500, "Erro ao salvar alterações.");
             }
         }
+
+        
     }
 }
