@@ -2,7 +2,11 @@
 @model PainelPrincipalVendedorViewModel
 
 @{
-    Layout = "_LayoutVendedor";
+    var tipoUsuario = Context.Session.GetString("TipoUsuario");
+
+    Layout = tipoUsuario == "Admin"
+        ? "_LayoutAdmin"
+        : "_LayoutVendedor";
 }
 
 @{
