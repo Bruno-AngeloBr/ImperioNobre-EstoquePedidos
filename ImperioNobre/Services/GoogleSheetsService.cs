@@ -5,6 +5,7 @@ using Google.Apis.Sheets.v4.Data;
 using ImperioNobre.Models;
 using System.Globalization;
 using System.Linq;
+using ImperioNobre.Models.ViewModels;
 
 namespace ImperioNobre.Services
 {
@@ -507,6 +508,56 @@ namespace ImperioNobre.Services
             }
 
             return itensRemessa;
+        }
+
+        public TotalRemessaPorPeriodo BuscarTotaisPorRemessa(string numeroRemessa, int? mes = null, int? ano = null)
+        {
+            // Buscar datas de entrega e totais
+            var range = $"{numeroRemessa}!H:K";
+
+            var request = _service.Spreadsheets.Values.Get(_spreadsheetId, range);
+
+            var response = request.Execute();
+
+            var linhas = response.Values;
+
+            // Inicializar total
+            double totalGeral = 0;
+            double totalPorPeriodo = 0;
+
+            if (linhas != null)
+            {
+                for (int i = 1; i < linhas.Count; i++)
+                {
+                    DateTime dataEntrega = Convert.ToDateTime(linhas[i][0]);
+
+                    double totalItem = double.Parse(linhas[i][3].ToString());
+
+                    // Somar total geral
+                    totalGeral += totalItem;
+
+                    // Verificar se existe filtro de período
+                    if (mes.HasValue && ano.HasValue)
+                    {
+                        if (dataEntrega.Month == mes && dataEntrega.Year == ano)
+                        {
+                            totalPorPeriodo += totalItem;
+                        }
+                    }
+                }
+            }
+
+            // Retornar resultados
+            TotalRemessaPorPeriodo resultado = new TotalRemessaPorPeriodo
+            {
+                NumeroRemessa = numeroRemessa,
+                TotalGeral = totalGeral,
+                TotalPorPeriodo = totalPorPeriodo,
+                Mes = mes ?? 0,
+                Ano = ano ?? 0
+            };
+
+            return resultado;
         }
     }
 }
