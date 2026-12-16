@@ -52,6 +52,15 @@ namespace ImperioNobre.Controllers
             return View(listaRemessas);
         }
 
+        // Action usada pela view Pedidos para listar itens
+        [HttpGet]
+        public IActionResult BuscarItensRemessa(string numeroRemessa)
+        {
+            var itens = _sheetsService.ListarItensDaRemessa(numeroRemessa);
+
+            return Json(itens);
+        }
+
         public IActionResult AddPedido()
         {
             var tipoUsuario = HttpContext.Session.GetString("TipoUsuario");

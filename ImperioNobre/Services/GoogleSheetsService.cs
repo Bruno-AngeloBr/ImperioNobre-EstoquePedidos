@@ -3,6 +3,7 @@ using Google.Apis.Services;
 using Google.Apis.Sheets.v4;
 using Google.Apis.Sheets.v4.Data;
 using ImperioNobre.Models;
+using System.Globalization;
 using System.Linq;
 
 namespace ImperioNobre.Services
@@ -489,12 +490,12 @@ namespace ImperioNobre.Services
                     Tamanho = int.Parse(linhas[i][5].ToString()),
                     Sabor = linhas[i][6].ToString(),
                     DataEntrega = Convert.ToDateTime(linhas[i][7].ToString()),
-                    Preco = double.Parse(linhas[i][8].ToString()),
+                    Preco = double.Parse(linhas[i][8].ToString().Replace("R$", "").Trim(),CultureInfo.GetCultureInfo("pt-BR")),
 
                     // Ternário para o caso de não haver desconto
-                    Desconto = linhas[i].Count > 9 && !string.IsNullOrEmpty(linhas[i][9].ToString()) ? Double.Parse(linhas[i][9].ToString()) : 0,
+                    Desconto = linhas[i].Count > 9 && !string.IsNullOrEmpty(linhas[i][9].ToString()) ? double.Parse(linhas[i][9].ToString().Replace("R$", "").Trim(), CultureInfo.GetCultureInfo("pt-BR")) : 0,
                     
-                    TotalItem = double.Parse(linhas[i][10].ToString()),
+                    TotalItem = double.Parse(linhas[i][10].ToString().Replace("R$", "").Trim(), CultureInfo.GetCultureInfo("pt-BR")),
 
                     // Usando ternários para o caso de células vazias
                     DescricaoPagamento = linhas[i].Count > 11 && !string.IsNullOrEmpty(linhas[i][11].ToString()) ? linhas[i][11].ToString() : "",

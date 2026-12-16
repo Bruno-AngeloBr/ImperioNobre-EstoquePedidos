@@ -15,11 +15,11 @@
 <h1>Pedidos</h1>
 
 <div>
-    <label>Remessa:</label>
-    <select>
-        @foreach (var aba in Model)
+    <label>Selecione a remessa:</label>
+    <select id="selectRemessa">
+        @foreach (var remessa in Model.OrderByDescending(r => int.Parse(r.Substring(2))))
         {
-            <option>@aba</option>
+            <option value="@remessa">@remessa</option>
         }
     </select>
 </div>
@@ -39,29 +39,77 @@
         </tr>
     </thead>
 
-    <tbody>
-        <tr>
-            <td>RM1</td>
-            <td>João</td>
-            <td>14/12/2026</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-        </tr>
-
-        <tr>
-            <td>RM002</td>
-            <td>Maria</td>
-            <td>13/12/2026</td>
-            <td>R$ 200,00</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-            <td>R$ 150,00</td>
-        </tr>
+    <tbody id="corpoTabela">
     </tbody>
+
 </table>
+
+<script>
+
+    function formatarMoeda(valor) {
+
+        return Number(valor).toLocaleString("pt-BR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+    }
+
+    function formatarData(data) {
+
+        if (!data) return "";
+
+        var dataConvertida = new Date(data);
+
+        return dataConvertida.toLocaleDateString("pt-BR");
+    }
+
+    function carregarRemessa() {
+
+        var remessaSelecionada = document.getElementById("selectRemessa").value;
+
+            fetch(`/VendedorPainel/BuscarItensRemessa?numeroRemessa=${encodeURIComponent(remessaSelecionada)}`)
+                .then(response => response.json())
+                .then(dados => {
+
+                    var corpoTabela = document.getElementById("corpoTabela");
+
+                    corpoTabela.innerHTML = ""
+
+                    dados.forEach(item => {
+
+                        var linha = `
+                            <tr>
+                                <td>${remessaSelecionada}</td>
+                                <td>${item.nomeCliente}</td>
+                                <td>${item.quantidade}</td>
+                                <td>${item.nomeProduto}</td>
+                                <td>R$ ${formatarMoeda(item.preco)}</td>
+                                <td>R$ ${formatarMoeda(item.desconto)}</td>
+                                <td>R$ ${formatarMoeda(item.totalItem)}</td>
+                                <td>${formatarData(item.dataEntrega)}</td>
+                                <td>${formatarData(item.dataPagamento)}</td>
+                            </tr>
+                        `;
+
+                        corpoTabela.insertAdjacentHTML("beforeend", linha);
+                    });
+
+                });
+    }
+
+    // Quando o usuário alterar a remessa
+    document.getElementById("selectRemessa").addEventListener("change", carregarRemessa);
+
+    // Quando a página abrir
+    window.addEventListener("DOMContentLoaded", function () {
+
+        var select = document.getElementById("selectRemessa");
+
+        if (select.options.length > 1) {
+            select.selectedIndex = 0;
+            carregarRemessa();
+        }
+    });
+
+</script>
